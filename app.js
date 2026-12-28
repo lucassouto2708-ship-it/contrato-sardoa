@@ -47,7 +47,13 @@
         : `<div class="vazio"><h2>Comece pelo primeiro contrato</h2><p>${!Core.pendenciasCfg(cfg).length ? 'Preencha os dados, marque as declarações e anexe os documentos. O PDF sai pronto.' : 'Antes, cadastre os dados do município e de quem assina por ele. Isso é feito uma única vez.'}</p>${!Core.pendenciasCfg(cfg).length ? '<button class="bt p" data-a="novo">Novo contrato</button>' : '<a class="bt p" href="#municipio">Cadastrar município</a>'}</div>`}</div>`;
     if (n) linhas();
   }
-  const avisosGerais = () => (S.local ? '<div class="nota">Os dados estão guardados só neste navegador.</div>' : '') + (contratos.length && Core.pendenciasCfg(cfg).length ? '<div class="nota">Faltam dados do município para emitir contratos. <a class="bt peq" href="#municipio">Completar</a></div>' : '');
+  const avisosGerais = () => (S.local ? notaBackup() : '') + (contratos.length && Core.pendenciasCfg(cfg).length ? '<div class="nota">Faltam dados do município para emitir contratos. <a class="bt peq" href="#municipio">Completar</a></div>' : '');
+  function notaBackup() {
+    const { em, alterado } = S.copia, tem = contratos.length || cfg.cnpj, dia = em && Core.quando(em).slice(0, -3), emDia = em && alterado <= em;
+    const t = !tem ? 'Os dados ficam só neste navegador. Já tem um backup? Restaure para continuar de onde parou.'
+      : !em ? 'Os dados ficam só neste navegador e ainda não há backup.' : emDia ? `Backup em dia, feito em ${dia}.` : `Há alterações depois do último backup, feito em ${dia}.`;
+    return `<div class="nota${tem && emDia ? ' ok' : ''}" id="nota-backup"><span>${e(t)}</span><div class="acoes">${tem ? '<button class="bt peq" data-a="backup">Fazer backup</button>' : ''}<label class="bt peq">Restaurar backup<input type="file" id="restaurar" data-restaura></label></div></div>`;
+  }
   function visiveis() {
     const q = Core.norm(filtro.q), dg = Core.digitos(filtro.q);
     return contratos.filter(c => (!filtro.ano || c.ano === filtro.ano) && (!filtro.st || c.status === filtro.st) && (!filtro.q.trim()
@@ -240,6 +246,33 @@
     if (falhas.length) aviso('Não foi possível juntar: ' + falhas.join('; '), true);
   }
 
+  // ---------- backup ----------
+  const tudoSalvo = async () => { if (enviando) throw Error('Aguarde o envio dos anexos terminar.'); for (let i = 0; sujo && i < 40; i++) await new Promise(r => setTimeout(r, 50)); if (sujo) throw Error('Ainda há dados sendo salvos. Tente de novo em instantes.'); };
+  async function fazerBackup() {
+    await tudoSalvo(); aviso('Preparando o backup', false, true);
+    const em = new Date().toISOString(), l = await S.buscar(), r = await Backup.criar({ cfg, contratos: l, em, ler: S.ler, passo: (n, t) => aviso(`Preparando o backup: ${n} de ${t} documentos`, false, true) });
+    const nome = `Backup contratos ${Core.norm(cfg.municipio)} ${Core.quando(em).slice(0, -3).replace(/\//g, '-').replace(' às ', ' ').replace(':', 'h')}.backup`.replace(/  +/g, ' ');
+    await S.baixar(nome, r.blob); await S.feitoBackup(em); if (view === 'contratos') telaLista();
+    r.faltam ? aviso(`Backup gerado, mas ${r.faltam} documento(s) anexado(s) não foram encontrados neste navegador.`, true) : aviso('Backup gerado. Guarde o arquivo em um pen drive ou no Drive.');
+  }
+  async function abrirBackup(f) {
+    await tudoSalvo(); aviso('Conferindo o backup', false, true);
+    const b = await Backup.ler(f, (n, t) => aviso(`Conferindo o backup: ${n} de ${t} documentos`, false, true)).catch(x => { throw x?.name === 'NotReadableError' ? Error('Não foi possível ler o arquivo. Copie o backup para o computador e tente de novo.') : x; }), aqui = await S.buscar();
+    const meu = document.documentElement.dataset.municipio || cfg.municipio;
+    if (meu && b.municipio && Core.norm(b.municipio) !== Core.norm(meu)) throw Error(`Este backup é de ${b.municipio}, não de ${meu}. Nada foi alterado.`);
+    aviso('');
+    const no = new Map(b.contratos.map(c => [c.id, c])), perde = aqui.filter(c => !no.has(c.id) || (no.get(c.id).mod || '') < (c.mod || ''));
+    const n = q => q === 1 ? '1 contrato' : `${q} contratos`, nome = c => `${c.numero || '—'}/${c.ano} ${c.nome || 'Sem nome'}`;
+    aoConfirmar = async () => {
+      aviso('Restaurando', false, true); await S.trocarTudo(b.cfg, b.contratos, b.arquivos, b.em);
+      cfg = Core.lerCfg(b.cfg || { municipio: meu }); contratos = await S.buscar(); D = C = id = null; marcados.clear(); filtro = { q: '', ano: '', st: '' }; view = 'contratos'; telaLista(); marcaNav(); aviso(`Backup restaurado: ${n(contratos.length)}.`);
+    };
+    abrir('Restaurar backup', `<p>Backup de ${e(Core.quando(b.em).slice(0, -3))}, com <b>${n(b.contratos.length)}</b> e ${b.arquivos.length} documento${b.arquivos.length === 1 ? '' : 's'}.</p>`
+      + (aqui.length || cfg.cnpj ? `<p>Ele <b>substitui</b> tudo o que está neste navegador (${n(aqui.length)} e o cadastro do município).</p>` : '')
+      + (perde.length ? `<div class="nota er"><span>${perde.length === 1 ? 'Este contrato daqui será perdido ou voltará' : 'Estes contratos daqui serão perdidos ou voltarão'} a uma versão anterior:<br>${perde.slice(0, 8).map(c => e(nome(c))).join('<br>')}${perde.length > 8 ? `<br>e mais ${perde.length - 8}` : ''}</span></div>` : ''),
+      `<button class="bt" data-a="fechar">Cancelar</button>${aqui.length || cfg.cnpj ? '<button class="bt" data-a="backup">Fazer backup do atual</button>' : ''}<button class="bt ${perde.length ? 'perigo' : 'p'}" data-a="confirma">Restaurar</button>`, true);
+  }
+
   // ---------- anexos ----------
   async function preparar(f) {
     if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
@@ -363,6 +396,7 @@ if (k === 'municipio') { const m = Core.municipio(t.value); if (m) { C.comarca =
     if (t.id === 'todos') { visiveis().filter(c => c.status === 'emitido').forEach(c => t.checked ? marcados.add(c.id) : marcados.delete(c.id)); return linhas(); }
     if (ds.sel) { t.checked ? marcados.add(ds.sel) : marcados.delete(ds.sel); return linhas(); }
     if ('aut' in ds) { const s = C.secs.find(x => x.id === ds.aut); if (t.checked && !s.nome.trim()) { t.checked = false; return aviso('Informe antes o nome de quem assina.', true); } s.autorizadoEm = t.checked ? new Date().toISOString() : ''; tela.querySelector(`[data-autq="${CSS.escape(s.id)}"]`).textContent = textoAut(s); return; }
+    if ('restaura' in ds) { const f = t.files[0]; t.value = ''; return void (f && comTrava(() => abrirBackup(f))); }
     if ('massa' in ds) { const a = [...t.files]; t.value = ''; return void receberLote(a); }
     if (ds.doc) { const a = [...t.files]; t.value = ''; return void anexar(ds.doc, a); }
     if (ds.mod) { D.mods[ds.mod] = t.checked; if (t.checked) for (const k of Object.keys(D.mods)) if ((ds.mod === 'geral') !== (k === 'geral')) D.mods[k] = false; tocados.add('mods'); blocoMotorista(); $('#m-' + ds.mod).focus(); blocoDecl(); blocoDocs(); return mudou(); }
@@ -388,6 +422,7 @@ if (k === 'municipio') { const m = Core.municipio(t.value); if (m) { C.comarca =
     const b = ev.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a, ds = b.dataset;
     if (a === 'fechar') dlg.close();
     else if (a === 'confirma') { dlg.close(); comTrava(aoConfirmar); }
+    else if (a === 'backup') comTrava(fazerBackup);
     else if (a === 'verLote') telaLote();
     else if (a === 'zoom') b.parentElement.classList.toggle('zoom');
     else if (a === 'largarLote') { largarLote(); dlg.close(); blocoDocs(); atualizar(); }
@@ -443,7 +478,7 @@ if (k === 'municipio') { const m = Core.municipio(t.value); if (m) { C.comarca =
         if (guarda) { filtro = guarda.filtro || filtro; if (guarda.C) C = Core.lerCfg(guarda.C); if (guarda.D) { D = { ...Core.contratoVazio(cfg), ...guarda.D }; id = guarda.id; sujo = true; if (location.hash !== '#contrato-' + id) location.hash = 'contrato-' + id; } }
         view = ''; const s = sujo; sujo = false; rota(); if (s) mudou(); return;
       }
-      if (view === 'contratos') { const q = document.activeElement?.id === 'q'; $('#corpo') && contratos.length ? linhas() : telaLista(); if (q) $('#q')?.focus(); } else atualizar();
+      if (view === 'contratos') { const nb = $('#nota-backup'); if (nb && contratos.length) { const x = document.createElement('div'); x.innerHTML = notaBackup(); if (x.textContent !== nb.textContent) nb.replaceWith(x.firstChild); } const q = document.activeElement?.id === 'q'; $('#corpo') && contratos.length ? linhas() : telaLista(); if (q) $('#q')?.focus(); } else atualizar();
     };
     S.cfg((c, cache) => { if (cache && !c) return; const padrao = document.documentElement.dataset.municipio; if (c || padrao) { cfg = Core.lerCfg(c || { municipio: padrao, comarca: Core.municipio(padrao)?.comarca || '' }); } okCfg = true; marcaNav(); if (!vazio && view === 'contrato' && D?.status !== 'emitido') { blocoAssin(); atualizar(); } pronto(); }, parar);
     S.lista((l, cache) => { if (cache) return; pend = l; pronto(); }, parar);

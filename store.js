@@ -30,14 +30,32 @@ const Store = (() => {
     const op = (s, m, ...a) => new Promise((ok, no) => { const r = bd.transaction(s, 'readwrite').objectStore(s)[m](...a); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
     const buscar = async () => { const [v, k] = [await op('contratos', 'getAll'), await op('contratos', 'getAllKeys')]; return v.map((x, i) => ({ ...x, id: k[i] })); };
     let ouvinte = () => {};
+    // Registro do último backup e da última alteração, para lembrar quando falta fazer um novo.
+    const copia = await op('cfg', 'get', 'copia') || { em: '', alterado: '' };
+    const alterou = () => { copia.alterado = new Date().toISOString(); return op('cfg', 'put', { ...copia }, 'copia'); };
     const avisar = async () => ouvinte(await buscar(), false);
     return {
-      local: true, anexos: true, baixa: true, buscar,
+      local: true, anexos: true, baixa: true, buscar, copia,
+      feitoBackup: em => { copia.em = em; return op('cfg', 'put', { ...copia }, 'copia'); },
+      // Troca tudo em uma única transação: se algo falhar, os dados atuais permanecem como estavam.
+      trocarTudo: async (c, lista, arquivos, em) => {
+        await new Promise((ok, no) => {
+          const t = bd.transaction(['cfg', 'contratos', 'arquivos'], 'readwrite'), s = n => t.objectStore(n);
+          t.oncomplete = ok; t.onabort = () => no(t.error?.name === 'QuotaExceededError' ? Error('Não há espaço livre no computador para restaurar este backup. Nada foi alterado.') : t.error || Error('Não foi possível restaurar. Nada foi alterado.'));
+          try {
+            for (const n of ['cfg', 'contratos', 'arquivos']) s(n).clear();
+            if (c) s('cfg').put(puro(c), 'm'); s('cfg').put({ em, alterado: em }, 'copia');
+            for (const { id, ...d } of lista) s('contratos').put(puro(d), id);
+            for (const a of arquivos) s('arquivos').put(a.blob, a.id);
+          } catch (x) { t.abort(); no(x); }
+        });
+        copia.em = copia.alterado = em; await avisar();
+      },
       cfg: async cb => cb(await op('cfg', 'get', 'm') || null, false),
       lista: cb => { ouvinte = cb; avisar(); },
-      salvarCfg: c => op('cfg', 'put', puro(c), 'm'),
-      salvar: async (id, d) => { await op('contratos', 'put', puro(d), id); avisar(); },
-      excluir: async id => { await op('contratos', 'delete', id); avisar(); },
+      salvarCfg: async c => { await op('cfg', 'put', puro(c), 'm'); await alterou(); },
+      salvar: async (id, d) => { await op('contratos', 'put', puro(d), id); await alterou(); avisar(); },
+      excluir: async id => { await op('contratos', 'delete', id); await alterou(); avisar(); },
       enviar: async b => { const id = crypto.randomUUID(); await op('arquivos', 'put', b, id); return id; },
       ler: id => op('arquivos', 'get', id), apagar: id => op('arquivos', 'delete', id),
       baixar: async (nome, b) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3e4); }
