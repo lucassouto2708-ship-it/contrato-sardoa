@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-municipio="Sardoá">
+<head>
+<meta charset="utf-8">
+<title>Contratos – Sardoá</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topo"><div class="faixa">
+  <div class="marca"><strong>Contratos administrativos</strong><span id="mun">Município não configurado</span></div>
+  <nav aria-label="Principal"><a href="#contratos" data-nav="contratos">Contratos</a><a href="#municipio" data-nav="municipio">Município</a></nav>
+</div></header>
+<main id="tela" class="faixa" tabindex="-1"><p class="espera">Abrindo os contratos…</p></main>
+<dialog id="dlg" aria-labelledby="dlgT"><div class="dcab"><h2 id="dlgT"></h2><button type="button" class="bt icone" data-a="fechar" aria-label="Fechar">✕</button></div><div class="dcorpo" id="dlgC"></div><div class="dpe" id="dlgP"></div></dialog>
+<div id="aviso" popover="manual" role="status" aria-live="polite"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
+<script src="core.js" defer></script>
+<script src="pdf.js" defer></script>
+<script src="store.js" defer></script>
+<script src="app.js" defer></script>
+</body>
+</html>

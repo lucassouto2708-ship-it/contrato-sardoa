@@ -1,0 +1,11 @@
+# Contratos e documentos têm dados pessoais e não devem vir para cá
+*.pdf
+*.zip
+*.jpg
+*.jpeg
+*.png
+*.doc
+*.docx
+*.xls
+*.xlsx
+*.csv
