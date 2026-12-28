@@ -4,11 +4,13 @@ Plataforma de preenchimento de contratos administrativos de pessoal: dados do co
 
 ## Como abrir
 
-Baixe a pasta (**Code → Download ZIP**), extraia e abra o `index.html` no Chrome ou no Edge. Também funciona em qualquer hospedagem de site estático. É preciso internet para gerar o PDF.
+Pelo GitHub Pages: https://lucassouto2708-ship-it.github.io/contrato-sardoa/
+
+Para ativar: **Settings → Pages → Build and deployment**, em *Source* escolha **Deploy from a branch**, em *Branch* escolha **main** e **/ (root)**, e clique em **Save**.
 
 ## Onde ficam os dados
 
-Os contratos e documentos ficam guardados **somente no navegador do computador em que foram preenchidos**. Eles não vão para o GitHub nem para outro servidor.
+Os contratos e documentos ficam guardados **somente no navegador do computador em que foram preenchidos**. Eles não vão para o GitHub nem para outro servidor, mesmo usando o site do GitHub Pages. Outra pessoa que abrir o endereço vê o sistema vazio.
 
 - Cada computador tem a sua própria lista e a sua própria numeração. Emita os contratos em um único computador para não repetir número.
 - Limpar os dados do navegador apaga tudo. Baixe os contratos com frequência pelo botão "Baixar com documentos (ZIP)".
