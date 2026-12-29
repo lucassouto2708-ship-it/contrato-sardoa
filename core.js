@@ -154,25 +154,25 @@ const Core = (() => {
   ];
   const municipio = n => MUNICIPIOS.find(m => [m.nome, ...(m.apelidos || [])].some(x => norm(x) === norm(n)));
   const pasta = s => String(s ?? '').replace(/^\s*secretaria (municipal )?(de |da |do )?/i, '').trim();
-  const secVazio = (id, p = '') => ({ id, pasta: p, trat: 'm', nome: '', ato: '', autorizadoEm: '' });
+  const secVazio = (id, p = '') => ({ id, pasta: p, nome: '', ato: '', autorizadoEm: '' });
   // Completa o cadastro salvo, inclusive o do formato antigo (um só signatário).
   function lerCfg(c) {
     const r = { ...cfgVazia(), ...c }, m = municipio(r.municipio);
     if (m) { r.municipio = m.nome; if (!r.comarca || norm(r.comarca) === norm(m.comarca)) r.comarca = m.comarca; }
     if (c.assNome && !c.secs) {
-      const p = (/municipal d[aeo]s? (.+)/i.exec(c.assCargo || '') || [])[1] || '', s = { ...secVazio('anterior', p), trat: /^secretária /i.test(c.assCargo || '') ? 'f' : 'm', nome: c.assNome, ato: c.assAto || '', autorizadoEm: c.autorizadoEm || '' };
+      const p = (/municipal d[aeo]s? (.+)/i.exec(c.assCargo || '') || [])[1] || '', s = { ...secVazio('anterior', p), nome: c.assNome, ato: c.assAto || '', autorizadoEm: c.autorizadoEm || '' };
       r.secs = [...r.secs.filter(x => norm(x.pasta) !== norm(p)), s];
     }
     for (const k of ['assNome', 'assCargo', 'assAto', 'autorizadoEm']) delete r[k];
     return r;
   }
   const secretario = (cfg, p) => p && (cfg.secs || []).find(s => s.nome.trim() && norm(s.pasta) === norm(pasta(p)));
-  const cargoDe = s => `${s.trat === 'f' ? 'Secretária' : 'Secretário'} Municipal de ${s.pasta.trim()}`;
+  const cargoDe = s => `Secretário(a) Municipal de ${s.pasta.trim()}`;
   // Quem assina: o secretário da secretaria vinculante. O contrato emitido guarda a sua própria cópia (sem `secs`).
   function signatario(d, cfg) {
     if (!cfg.secs) return cfg;
     const s = secretario(cfg, d.secretaria);
-    return s ? { assNome: s.nome, assTrat: s.trat, assCargo: cargoDe(s), assAto: s.ato.trim(), autorizadoEm: s.autorizadoEm } : { assNome: '', assTrat: '', assCargo: 'Secretário(a) Municipal', assAto: '', autorizadoEm: '' };
+    return s ? { assNome: s.nome, assCargo: cargoDe(s), assAto: s.ato.trim(), autorizadoEm: s.autorizadoEm } : { assNome: '', assCargo: 'Secretário(a) Municipal', assAto: '', autorizadoEm: '' };
   }
   function cfgEmissao(d, cfg) { const { secs, ...r } = cfg; return { ...r, ...signatario(d, cfg), modelo: 2 }; }
 
@@ -197,8 +197,8 @@ const Core = (() => {
     r('sede', 'Informe o endereço da sede'); r('bairro', 'Informe o bairro'); r('prefNome', 'Informe o nome do(a) prefeito(a)');
     r('comarca', 'Informe a comarca');
     const s = (c.secs || []).filter(x => x.nome.trim());
-    if (!s.length) p.push(['secs', 'Informe o nome de pelo menos um secretário']);
-    for (const x of s) if (!x.pasta.trim()) p.push(['sec.' + x.id, 'Informe a secretaria']); else if (s.some(y => y !== x && norm(y.pasta) === norm(x.pasta))) p.push(['sec.' + x.id, 'Esta secretaria está repetida']); else if (!x.ato.trim()) p.push(['sec.' + x.id, 'Informe a portaria que delega os poderes ao secretário']);
+    if (!s.length) p.push(['secs', 'Informe o nome de pelo menos um(a) secretário(a)']);
+    for (const x of s) if (!x.pasta.trim()) p.push(['sec.' + x.id, 'Informe a secretaria']); else if (s.some(y => y !== x && norm(y.pasta) === norm(x.pasta))) p.push(['sec.' + x.id, 'Esta secretaria está repetida']); else if (!x.ato.trim()) p.push(['sec.' + x.id, 'Informe a portaria que delega os poderes ao(à) secretário(a)']);
     return p;
   }
   function pendencias(d, cfg, id, todos = []) {
@@ -268,6 +268,7 @@ const Core = (() => {
     // O secretário contrata em nome do município, com poderes delegados pelo prefeito.
     // Contratos emitidos no modelo anterior (sem `modelo`) mantêm a abertura original.
     const qualif = `${L(cfg.prefNome)}, ${fem ? 'brasileira' : 'brasileiro'}, ${L(cfg.prefCivil)}, residente e ${fem ? 'domiciliada' : 'domiciliado'} na cidade do referido Município`, sg = signatario(d, cfg);
+    // Contratos emitidos quando havia a escolha Secretário/Secretária (`assTrat`) mantêm o texto original.
     const [seu, sr] = { m: ['seu', 'Sr.'], f: ['sua', 'Sra.'] }[sg.assTrat] || ['seu(sua)', 'Sr(a).'];
     const repr = cfg.secs || cfg.modelo >= 2
       ? `${seu} **${L(sg.assCargo)}**, ${sr} **${mai(L(sg.assNome, 30))}**, no uso dos poderes que lhe foram delegados ${fem ? 'pela Prefeita Municipal, Sra.' : 'pelo Prefeito Municipal, Sr.'} ${qualif}, conforme ${L(sg.assAto, 20)}`

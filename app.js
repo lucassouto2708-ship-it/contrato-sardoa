@@ -80,7 +80,7 @@
       ${campo('sede', 'Endereço da sede', { w: 8, ph: 'Rua, avenida ou praça, com o número' })}${campo('bairro', 'Bairro', { w: 4, ph: 'Centro' })}
       ${campo('prefTrat', 'Tratamento', { w: 3, op: [['m', 'Prefeito Sr.'], ['f', 'Prefeita Sra.']] })}${campo('prefNome', 'Nome do(a) prefeito(a)', { w: 6 })}${campo('prefCivil', 'Estado civil', { w: 3, op: ['casado', 'casada', 'solteiro', 'solteira', 'divorciado', 'divorciada', 'viúvo', 'viúva'] })}
       ${campo('comarca', 'Comarca do foro', { w: 6, dica: 'Preenchida conforme o município; pode ser alterada em cada contrato' })}${campo('ano', 'Ano sugerido nos contratos', { w: 6, masc: 'num' })}</div></section>
-    <section class="sec"><h2>Secretários que assinam</h2><p class="sub">O contrato sai com o secretário da secretaria escolhida em cada contratação: Educação assina os da Educação, Saúde os da Saúde.</p><div class="pilha" data-c="secs"><div id="secs" class="pilha"></div><div class="erro" data-e="secs"></div><button class="bt peq" data-a="maisSec">Adicionar outra secretaria</button></div>
+    <section class="sec"><h2>Secretários(as) que assinam</h2><p class="sub">O contrato sai com o(a) secretário(a) da secretaria escolhida em cada contratação: Educação assina os da Educação, Saúde os da Saúde.</p><div class="pilha" data-c="secs"><div id="secs" class="pilha"></div><div class="erro" data-e="secs"></div><button class="bt peq" data-a="maisSec">Adicionar outra secretaria</button></div>
       <datalist id="l-pasta">${PASTAS.map(x => `<option value="${x}">`).join('')}</datalist><datalist id="l-mun">${Core.MUNICIPIOS.map(m => `<option value="${e(m.nome)}">`).join('')}</datalist></section></div>
     <div class="pe"><span class="dica" style="margin:0">Contratos já emitidos não mudam.</span><button class="bt p" data-a="salvarCfg">Salvar dados do município</button></div>`;
     blocoSecs();
@@ -89,9 +89,8 @@
   function blocoSecs() {
     $('#secs').innerHTML = C.secs.map(s => { const i = k => `id="s-${k}-${e(s.id)}" data-sx="${e(s.id)}" data-k="${k}"`, r = (k, t) => `<label for="s-${k}-${e(s.id)}">${t}</label>`; return `<div class="bloco" data-c="sec.${e(s.id)}"><div class="g">
       <div class="cp" style="--w:4">${r('pasta', 'Secretaria')}<input ${i('pasta')} value="${e(s.pasta)}" list="l-pasta" placeholder="Ex.: Educação" autocomplete="off"></div>
-      <div class="cp" style="--w:3">${r('trat', 'Tratamento')}<select ${i('trat')}><option value="m"${s.trat === 'm' ? ' selected' : ''}>Secretário</option><option value="f"${s.trat === 'f' ? ' selected' : ''}>Secretária</option></select></div>
-      <div class="cp" style="--w:5">${r('nome', 'Nome de quem assina')}<input ${i('nome')} value="${e(s.nome)}" autocomplete="off"></div>
-      <div class="cp" style="--w:12">${r('ato', 'Portaria de delegação')}<input ${i('ato')} value="${e(s.ato)}" placeholder="Ex.: Portaria nº 12/2027" autocomplete="off"><div class="dica">Portaria ou decreto em que o prefeito autoriza o secretário a contratar. Sai na abertura do contrato.</div></div></div>
+      <div class="cp" style="--w:8">${r('nome', 'Nome do(a) secretário(a)')}<input ${i('nome')} value="${e(s.nome)}" autocomplete="off"></div>
+      <div class="cp" style="--w:12">${r('ato', 'Portaria de delegação')}<input ${i('ato')} value="${e(s.ato)}" placeholder="Ex.: Portaria nº 12/2027" autocomplete="off"><div class="dica">Portaria ou decreto em que o(a) prefeito(a) autoriza o(a) secretário(a) a contratar. Sai na abertura do contrato.</div></div></div>
       <label class="dec" style="margin-top:14px"><input type="checkbox" id="s-aut-${e(s.id)}" data-aut="${e(s.id)}"${s.autorizadoEm ? ' checked' : ''}><span>Confirmo que <b data-quem="${e(s.id)}">${e(s.nome || 'a pessoa indicada acima')}</b> autorizou a aplicação automática da sua assinatura eletrônica nos contratos emitidos por esta plataforma.</span></label>
       <div class="cab" style="margin:10px 0 0"><span class="dica" style="margin:0;flex:1" data-autq="${e(s.id)}">${e(textoAut(s))}</span><button class="bt txt peq" data-a="tiraSec" data-id="${e(s.id)}">Remover secretaria</button></div><div class="erro" data-e="sec.${e(s.id)}"></div></div>`; }).join('');
   }
@@ -174,7 +173,7 @@
     dica('salario', Core.valor(D.salario) ? Core.reaisExtenso(Core.valor(D.salario)) : '');
     dica('jornada', +D.jornada ? Core.extenso(+D.jornada, true) + (+D.jornada === 1 ? ' hora' : ' horas') : '');
     dica('meses', +D.meses ? Core.extenso(+D.meses) + (+D.meses === 1 ? ' mês' : ' meses') : '');
-    const sc = Core.secretario(cfg, D.secretaria); dica('secretaria', sc ? `Assina: ${sc.nome}, ${Core.cargoDe(sc)}` : 'Define qual secretário assina o contrato');
+    const sc = Core.secretario(cfg, D.secretaria); dica('secretaria', sc ? `Assina: ${sc.nome}, ${Core.cargoDe(sc)}` : 'Define quem assina o contrato pelo município');
     dica('titular', D.titular.trim() && D.nome.trim() && Core.norm(D.titular) !== Core.norm(D.nome) ? 'Atenção: o titular é diferente do(a) contratado(a)' : '');
     const outro = Core.cpfValido(D.cpf) && (contratos || []).find(c => c.id !== id && c.cpf === D.cpf);
     dica('cpf', outro ? `Este CPF já está no contrato ${outro.numero}/${outro.ano}` : Core.cpfValido(D.cpf) ? 'CPF válido' : '');
